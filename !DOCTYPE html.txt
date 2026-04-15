@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escape Room: Zinsdelen Kasteel</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts voor een magische sfeer -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body { 
+            font-family: 'Nunito', sans-serif; 
+            color: white;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background 1.5s ease-in-out; 
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 50%, #020617 100%); 
+        }
+
+        h1, h2, .magic-title { font-family: 'Cinzel', serif; }
+
+        /* Animaties */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-15px) rotate(-2deg); }
+            75% { transform: translateX(15px) rotate(2deg); }
+        }
+        .animate-shake { animation: shake 0.5s ease-in-out; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(255,255,255,0.2); }
+            50% { box-shadow: 0 0 30px rgba(255,255,255,0.6); }
+        }
+        .animate-pulse-glow { animation: pulse-glow 2s infinite; }
+
+        @keyframes slow-pulse {
+            0%, 100% { transform: scale(1); opacity: 0.1; }
+            50% { transform: scale(1.05); opacity: 0.2; }
+        }
+        .animate-bg-icon { animation: slow-pulse 4s infinite ease-in-out; }
+
+        @keyframes unlock {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5) rotate(15deg); opacity: 1; filter: brightness(2); }
+            100% { transform: scale(2) rotate(0deg); opacity: 0; }
+        }
+        .animate-unlock { animation: unlock 1.5s forwards ease-in; }
+
+        @keyframes super-zoom {
+            0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+            60% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-super-zoom { animation: super-zoom 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes pop-gold {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.25); filter: brightness(1.5); }
+            100% { transform: scale(1.1); }
+        }
+        .animate-pop-gold { animation: pop-gold 0.5s ease-out forwards; }
+
+        /* Magisch papier (oude perkament look) */
+        .parchment {
+            background-color: #fdf6e3;
+            background-image: radial-gradient(#e6d5b8 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #2d3748;
+            box-shadow: 5px 5px 25px rgba(0,0,0,0.6), inset 0 0 50px rgba(200, 150, 100, 0.3);
+        }
+
+        /* Glas-effect voor UI blokken */
+        .glass-panel {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <!-- Mute Button (Verstopt op startscherm) -->
+    <button id="muteBtn" onclick="toggleMute()" class="fixed top-4 right-4 z-[999] bg-black/50 text-white w-12 h-12 rounded-full border border-white/20 hover:bg-black/80 transition hidden flex items-center justify-center shadow-lg backdrop-blur-sm" title="Geluid Aan/Uit">
+        <i id="muteIcon" class="fa-solid fa-volume-high text-xl"></i>
+    </button>
+
+    <!-- Sneeuw/Magische stofjes op de achtergrond -->
+    <div class="fixed inset-0 pointer-events-none opacity-20 z-0" style="background-image: url('data:image/svg+xml,%3Csvg width=\'100\' height=\'100\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Ccircle cx=\'50\' cy=\'50\' r=\'2\' fill=\'%23fff\'/%3E%3Ccircle cx=\'20\' cy=\'80\' r=\'1\' fill=\'%23fff\'/%3E%3Ccircle cx=\'80\' cy=\'20\' r=\'1.5\' fill=\'%23fff\'/%3E%3C/svg%3E'); background-size: 150px 150px;"></div>
+
+    <div id="app" class="relative z-10"></div>
+
+    <script>
+        // --- AUDIO ENGINE ---
+        let audioCtx = null;
+        let bgAudioElement = new Audio();
+        bgAudioElement.loop = true;
+        bgAudioElement.volume = 0.3; // Zachte achtergrond
+        let isMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            document.getElementById('muteBtn').classList.remove('hidden');
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('muteIcon').className = isMuted ? "fa-solid fa-volume-xmark text-xl text-red-400" : "fa-solid fa-volume-high text-xl";
+            
+            if (isMuted) {
+                bgAudioElement.pause();
+            } else {
+                bgAudioElement.play().catch(() => {}); // Catch error if browser blocks
+            }
+        }
+
+        // Web Audio API Synthesizer (Voor knopjes, goed, fout, magic)
+        function playSynthesizer(freq, type, duration, vol=0.1) {
+            if (isMuted || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playClick() { playSynthesizer(600, 'sine', 0.1, 0.05); }
+        function playSelectWord() { playSynthesizer(800, 'sine', 0.05, 0.02); }
+        
+        function playSuccess() { 
+            if (isMuted || !audioCtx) return;
+            playSynthesizer(440, 'sine', 0.15, 0.1); 
+            setTimeout(() => playSynthesizer(554, 'sine', 0.15, 0.1), 100); 
+            setTimeout(() => playSynthesizer(659, 'sine', 0.15, 0.1), 200); 
+            setTimeout(() => playSynthesizer(880, 'sine', 0.3, 0.1), 300); 
+        }
+
+        function playError() {
+            if (isMuted || !audioCtx) return;
+            playSynthesizer(200, 'sawtooth', 0.3, 0.1);
+            setTimeout(() => playSynthesizer(150, 'sawtooth', 0.4, 0.1), 150);
+        }
+
+        function playUnlock() {
+            if (isMuted || !audioCtx) return;
+            playSynthesizer(523.25, 'sine', 0.5, 0.15); // C5
+            playSynthesizer(659.25, 'sine', 0.5, 0.15); // E5
+            playSynthesizer(783.99, 'sine', 0.5, 0.15); // G5
+            setTimeout(() => playSynthesizer(1046.50, 'sine', 0.8, 0.2), 300); // C6
+        }
+
+        function playPowerup() {
+            if (isMuted || !audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.6); // Magische oplopende whoosh
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1);
+        }
+
+        function playBgMusic(url) {
+            if (bgAudioElement.src === url) return; // Zelfde geluid speelt al
+            bgAudioElement.src = url;
+            if (!isMuted) {
+                bgAudioElement.play().catch(() => console.log("Audio autoplay geblokkeerd. Wacht op interactie."));
+            }
+        }
+
+        // --- DATA ---
+        const ROOMS = [
+            { id: 1, name: "De Kerker", icon: "fa-dungeon", color: "#475569", bgGradient: "radial-gradient(circle at top, #1e293b 0%, #0f172a 50%, #020617 100%)", flavor: "Het is hier koud en vochtig. Je hoort ratten ritselen in de verre hoeken...", effectIcon: "fa-spider", secretWord: "Met", bgSound: "https://actions.google.com/sounds/v1/water/water_leak.ogg" },
+            { id: 2, name: "De Geheime Gangen", icon: "fa-door-open", color: "#78716c", bgGradient: "radial-gradient(circle at top, #44403c 0%, #292524 50%, #0c0a09 100%)", flavor: "Fakkels flakkeren zachtjes. De eeuwenoude muren lijken wel te fluisteren.", effectIcon: "fa-fire", secretWord: "deze", bgSound: "https://actions.google.com/sounds/v1/weather/wind_whistling_through_crack.ogg" },
+            { id: 3, name: "De Wapenkamer", icon: "fa-shield-halved", color: "#991b1b", bgGradient: "radial-gradient(circle at top, #450a0a 0%, #220505 50%, #000000 100%)", flavor: "Schilden en zwaarden glinsteren gevaarlijk in het zwakke kaarslicht.", effectIcon: "fa-khanda", secretWord: "geheime", bgSound: "https://actions.google.com/sounds/v1/ambiences/fire.ogg" },
+            { id: 4, name: "De Binnenplaats", icon: "fa-leaf", color: "#166534", bgGradient: "radial-gradient(circle at top, #064e3b 0%, #022c22 50%, #000000 100%)", flavor: "De frisse nachtlucht raakt je gezicht. Uilen roepen onheilspellend in de verte.", effectIcon: "fa-leaf", secretWord: "spreuk", bgSound: "https://actions.google.com/sounds/v1/ambiences/outdoor_nighttime_crickets.ogg" },
+            { id: 5, name: "De Balzaal", icon: "fa-music", color: "#86198f", bgGradient: "radial-gradient(circle at top, #4a044e 0%, #2e0231 50%, #000000 100%)", flavor: "Prachtige kroonluchters verlichten de zaal. Je hoort zachtjes pratende mensen op de achtergrond.", effectIcon: "fa-music", secretWord: "open", bgSound: "https://actions.google.com/sounds/v1/crowds/light_crowd_chatter.ogg" },
+            { id: 6, name: "De Keuken", icon: "fa-fire-burner", color: "#b45309", bgGradient: "radial-gradient(circle at top, #7c2d12 0%, #431407 50%, #000000 100%)", flavor: "Het ruikt heerlijk naar vers brood, de pannen borrelen luid op het stenen fornuis.", effectIcon: "fa-fire-flame-curved", secretWord: "jij", bgSound: "https://actions.google.com/sounds/v1/water/boiling_water.ogg" },
+            { id: 7, name: "De Kasteelmuur", icon: "fa-chess-rook", color: "#374151", bgGradient: "radial-gradient(circle at top, #1e293b 0%, #0f172a 50%, #000000 100%)", flavor: "De kille wind huilt om je oren. Kijk absoluut niet naar beneden, het is erg hoog!", effectIcon: "fa-wind", secretWord: "eindelijk", bgSound: "https://actions.google.com/sounds/v1/weather/howling_wind.ogg" },
+            { id: 8, name: "De Slotgracht", icon: "fa-water", color: "#0369a1", bgGradient: "radial-gradient(circle at top, #075985 0%, #082f49 50%, #020617 100%)", flavor: "Het donkere water klotst tegen de muren. De ontsnapping komt in zicht.", effectIcon: "fa-water", secretWord: "de", bgSound: "https://actions.google.com/sounds/v1/water/water_sloshing.ogg" },
+            { id: 9, name: "De Ophaalbrug", icon: "fa-bridge-water", color: "#451a03", bgGradient: "radial-gradient(circle at top, #451a03 0%, #290f02 50%, #000000 100%)", flavor: "De zware houten planken kraken luid onder je voeten. Bijna daar...", effectIcon: "fa-archway", secretWord: "zware", bgSound: "https://actions.google.com/sounds/v1/doors/wood_creak_loop.ogg" },
+            { id: 10, name: "Het Donkere Bos", icon: "fa-tree", color: "#064e3b", bgGradient: "radial-gradient(circle at top, #022c22 0%, #064e3b 50%, #020617 100%)", flavor: "Hoge bomen blokkeren het maanlicht. Je moet de allerlaatste stap zetten!", effectIcon: "fa-crow", secretWord: "kasteeldeur!", bgSound: "https://actions.google.com/sounds/v1/animals/crows_cawing.ogg" },
+            { id: 11, name: "De Magische Poort", icon: "fa-dungeon", color: "#f59e0b", bgGradient: "radial-gradient(circle at top, #b45309 0%, #78350f 50%, #000000 100%)", flavor: "De gigantische eindpoort doemt op. Je spreekt de complete ontsnappingszin uit, maar je moet hem eerst nog één keer ontleden om de magie te activeren!", effectIcon: "fa-magic", secretWord: "", bgSound: "https://actions.google.com/sounds/v1/science_fiction/space_engine_drone.ogg" }
+        ];
+
+        const SENTENCES_HARD = [
+            {
+                roomId: 1, text: "De bange gevangene zoekt vandaag stiekem een roestige sleutel in het donker.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "bange" }, { id: 2, text: "gevangene" },
+                    { id: 3, text: "zoekt" }, { id: 4, text: "vandaag" }, { id: 5, text: "stiekem" },
+                    { id: 6, text: "een" }, { id: 7, text: "roestige" }, { id: 8, text: "sleutel" },
+                    { id: 9, text: "in" }, { id: 10, text: "het" }, { id: 11, text: "donker." }
+                ],
+                parsing: { PV: [3], GEZ: [3], OND: [0, 1, 2], LV: [6, 7, 8], MV: [], BEP: [4, 5, 9, 10, 11] }
+            },
+            {
+                roomId: 2, text: "De slimme ridder toont de verdwaalde koning zachtjes de geheime kaart.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "slimme" }, { id: 2, text: "ridder" },
+                    { id: 3, text: "toont" }, { id: 4, text: "de" }, { id: 5, text: "verdwaalde" }, { id: 6, text: "koning" },
+                    { id: 7, text: "zachtjes" }, { id: 8, text: "de" }, { id: 9, text: "geheime" }, { id: 10, text: "kaart." }
+                ],
+                parsing: { PV: [3], GEZ: [3], OND: [0, 1, 2], LV: [8, 9, 10], MV: [4, 5, 6], BEP: [7] }
+            },
+            {
+                roomId: 3, text: "De sterke bewaker geeft mij vanavond snel een vlijmscherp zwaard.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "sterke" }, { id: 2, text: "bewaker" },
+                    { id: 3, text: "geeft" }, { id: 4, text: "mij" }, { id: 5, text: "vanavond" },
+                    { id: 6, text: "snel" }, { id: 7, text: "een" }, { id: 8, text: "vlijmscherp" }, { id: 9, text: "zwaard." }
+                ],
+                parsing: { PV: [3], GEZ: [3], OND: [0, 1, 2], LV: [7, 8, 9], MV: [4], BEP: [5, 6] }
+            },
+            {
+                roomId: 4, text: "De grappige nar vertelt de ridders buiten een heel spannend verhaal.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "grappige" }, { id: 2, text: "nar" },
+                    { id: 3, text: "vertelt" }, { id: 4, text: "de" }, { id: 5, text: "ridders" },
+                    { id: 6, text: "buiten" }, { id: 7, text: "een" }, { id: 8, text: "heel" }, { id: 9, text: "spannend" }, { id: 10, text: "verhaal." }
+                ],
+                parsing: { PV: [3], GEZ: [3], OND: [0, 1, 2], LV: [7, 8, 9, 10], MV: [4, 5], BEP: [6] }
+            },
+            {
+                roomId: 5, text: "De wonderschone prinses geeft de held sierlijk een betoverde roos.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "wonderschone" }, { id: 2, text: "prinses" },
+                    { id: 3, text: "geeft" }, { id: 4, text: "de" }, { id: 5, text: "held" },
+                    { id: 6, text: "sierlijk" }, { id: 7, text: "een" }, { id: 8, text: "betoverde" }, { id: 9, text: "roos." }
+                ],
+                parsing: { PV: [3], GEZ: [3], OND: [0, 1, 2], LV: [7, 8, 9], MV: [4, 5], BEP: [6] }
+            },
+            {
+                roomId: 6, text: "De dikke kok heeft mij gisteren een warm broodje gebakken.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "dikke" }, { id: 2, text: "kok" },
+                    { id: 3, text: "heeft" }, { id: 4, text: "mij" }, { id: 5, text: "gisteren" },
+                    { id: 6, text: "een" }, { id: 7, text: "warm" }, { id: 8, text: "broodje" }, { id: 9, text: "gebakken." }
+                ],
+                parsing: { PV: [3], GEZ: [3, 9], OND: [0, 1, 2], LV: [6, 7, 8], MV: [4], BEP: [5] }
+            },
+            {
+                roomId: 7, text: "De dappere wachter gooit de indringer plotseling een lang touw toe.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "dappere" }, { id: 2, text: "wachter" },
+                    { id: 3, text: "gooit" }, { id: 4, text: "de" }, { id: 5, text: "indringer" },
+                    { id: 6, text: "plotseling" }, { id: 7, text: "een" }, { id: 8, text: "lang" }, { id: 9, text: "touw" }, { id: 10, text: "toe." }
+                ],
+                parsing: { PV: [3], GEZ: [3, 10], OND: [0, 1, 2], LV: [7, 8, 9], MV: [4, 5], BEP: [6] }
+            },
+            {
+                roomId: 8, text: "De vrolijke kapitein geeft de ontsnappers eindelijk een snelle boot bij de overkant.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "vrolijke" }, { id: 2, text: "kapitein" },
+                    { id: 3, text: "geeft" }, { id: 4, text: "de" }, { id: 5, text: "ontsnappers" },
+                    { id: 6, text: "eindelijk" }, { id: 7, text: "een" }, { id: 8, text: "snelle" },
+                    { id: 9, text: "boot" }, { id: 10, text: "bij" }, { id: 11, text: "de" }, { id: 12, text: "overkant." }
+                ],
+                parsing: { PV: [3], GEZ: [3], OND: [0, 1, 2], LV: [7, 8, 9], MV: [4, 5], BEP: [6, 10, 11, 12] }
+            },
+            {
+                roomId: 9, text: "De sterke trol bewaakt vanavond grommend de lange ophaalbrug.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "sterke" }, { id: 2, text: "trol" },
+                    { id: 3, text: "bewaakt" }, { id: 4, text: "vanavond" }, { id: 5, text: "grommend" },
+                    { id: 6, text: "de" }, { id: 7, text: "lange" }, { id: 8, text: "ophaalbrug." }
+                ],
+                parsing: { PV: [3], GEZ: [3], OND: [0, 1, 2], LV: [6, 7, 8], MV: [], BEP: [4, 5] }
+            },
+            {
+                roomId: 10, text: "De snelle paarden brengen de vermoeide ontsnappers veilig naar het donkere bos.",
+                words: [
+                    { id: 0, text: "De" }, { id: 1, text: "snelle" }, { id: 2, text: "paarden" },
+                    { id: 3, text: "brengen" }, { id: 4, text: "de" }, { id: 5, text: "vermoeide" },
+                    { id: 6, text: "ontsnappers" }, { id: 7, text: "veilig" }, { id: 8, text: "naar" },
+                    { id: 9, text: "het" }, { id: 10, text: "donkere" }, { id: 11, text: "bos." }
+                ],
+                parsing: { PV: [3], GEZ: [3], OND: [0, 1, 2], LV: [4, 5, 6], MV: [], BEP: [7, 8, 9, 10, 11] }
+            },
+            {
+                roomId: 11, text: "Met deze geheime spreuk open jij eindelijk de zware kasteeldeur!",
+                words: [
+                    { id: 0, text: "Met" }, { id: 1, text: "deze" }, { id: 2, text: "geheime" },
+                    { id: 3, text: "spreuk" }, { id: 4, text: "open" }, { id: 5, text: "jij" },
+                    { id: 6, text: "eindelijk" }, { id: 7, text: "de" }, { id: 8, text: "zware" }, { id: 9, text: "kasteeldeur!" }
+                ],
+                parsing: { PV: [4], GEZ: [4], OND: [5], LV: [7, 8, 9], MV: [], BEP: [0, 1, 2, 3, 6] }
+            }
+        ];
+
+        const SENTENCES_EASY = [
+            {
+                roomId: 1, text: "De bange gevangene zoekt vandaag stiekem een roestige sleutel in het donker.",
+                words: [
+                    { id: 0, text: "De bange gevangene" },
+                    { id: 1, text: "zoekt" },
+                    { id: 2, text: "vandaag" },
+                    { id: 3, text: "stiekem" },
+                    { id: 4, text: "een roestige sleutel" },
+                    { id: 5, text: "in het donker." }
+                ],
+                parsing: { PV: [1], GEZ: [1], OND: [0], LV: [4], MV: [], BEP: [2, 3, 5] }
+            },
+            {
+                roomId: 2, text: "De slimme ridder toont de verdwaalde koning zachtjes de geheime kaart.",
+                words: [
+                    { id: 0, text: "De slimme ridder" },
+                    { id: 1, text: "toont" },
+                    { id: 2, text: "de verdwaalde koning" },
+                    { id: 3, text: "zachtjes" },
+                    { id: 4, text: "de geheime kaart." }
+                ],
+                parsing: { PV: [1], GEZ: [1], OND: [0], LV: [4], MV: [2], BEP: [3] }
+            },
+            {
+                roomId: 3, text: "De sterke bewaker geeft mij vanavond snel een vlijmscherp zwaard.",
+                words: [
+                    { id: 0, text: "De sterke bewaker" },
+                    { id: 1, text: "geeft" },
+                    { id: 2, text: "mij" },
+                    { id: 3, text: "vanavond" },
+                    { id: 4, text: "snel" },
+                    { id: 5, text: "een vlijmscherp zwaard." }
+                ],
+                parsing: { PV: [1], GEZ: [1], OND: [0], LV: [5], MV: [2], BEP: [3, 4] }
+            },
+            {
+                roomId: 4, text: "De grappige nar vertelt de ridders buiten een heel spannend verhaal.",
+                words: [
+                    { id: 0, text: "De grappige nar" },
+                    { id: 1, text: "vertelt" },
+                    { id: 2, text: "de ridders" },
+                    { id: 3, text: "buiten" },
+                    { id: 4, text: "een heel spannend verhaal." }
+                ],
+                parsing: { PV: [1], GEZ: [1], OND: [0], LV: [4], MV: [2], BEP: [3] }
+            },
+            {
+                roomId: 5, text: "De wonderschone prinses geeft de held sierlijk een betoverde roos.",
+                words: [
+                    { id: 0, text: "De wonderschone prinses" },
+                    { id: 1, text: "geeft" },
+                    { id: 2, text: "de held" },
+                    { id: 3, text: "sierlijk" },
+                    { id: 4, text: "een betoverde roos." }
+                ],
+                parsing: { PV: [1], GEZ: [1], OND: [0], LV: [4], MV: [2], BEP: [3] }
+            },
+            {
+                roomId: 6, text: "De dikke kok heeft mij gisteren een warm broodje gebakken.",
+                words: [
+                    { id: 0, text: "De dikke kok" },
+                    { id: 1, text: "heeft" },
+                    { id: 2, text: "mij" },
+                    { id: 3, text: "gisteren" },
+                    { id: 4, text: "een warm broodje" },
+                    { id: 5, text: "gebakken." }
+                ],
+                parsing: { PV: [1], GEZ: [1, 5], OND: [0], LV: [4], MV: [2], BEP: [3] }
+            },
+            {
+                roomId: 7, text: "De dappere wachter gooit de indringer plotseling een lang touw toe.",
+                words: [
+                    { id: 0, text: "De dappere wachter" },
+                    { id: 1, text: "gooit" },
+                    { id: 2, text: "de indringer" },
+                    { id: 3, text: "plotseling" },
+                    { id: 4, text: "een lang touw" },
+                    { id: 5, text: "toe." }
+                ],
+                parsing: { PV: [1], GEZ: [1, 5], OND: [0], LV: [4], MV: [2], BEP: [3] }
+            }
+        ];
+        
+        // Push levels 8-11 (index 7-10) from HARD to EASY so the challenge scales up to separate words!
+        for (let i = 7; i < 11; i++) {
+            SENTENCES_EASY.push(SENTENCES_HARD[i]);
+        }
+
+        const SHOP_ITEMS = [
+            { id: 'shield', name: 'Magisch Schild', icon: 'fa-shield', price: 50, color: '#3b82f6', desc: 'Beschermt je tegen 1 foute gok.' },
+            { id: 'wand', name: 'Toverstaf', icon: 'fa-wand-magic-sparkles', price: 100, color: '#a855f7', desc: 'Zapt 2 foute woorden weg.' },
+            { id: 'potion', name: 'Toverdrank', icon: 'fa-flask', price: 150, color: '#10b981', desc: 'Licht direct 1 juist woord op.' },
+            { id: 'key', name: 'Gouden Loper', icon: 'fa-key', price: 350, color: '#eab308', desc: 'De hele zin wordt stap voor stap voorgedaan!' }
+        ];
+
+        const QUESTIONS = [
+            { 
+                id: 'PV', title: 'Persoonsvorm (PV)', tip: 'Maak er een vraagzin van!', hex: '#334690', textIsLight: true,
+                helpText: "<b class='text-blue-600'>Stap 1:</b> Maak een Ja/Nee vraag van de zin.<br><b class='text-blue-600'>Stap 2:</b> Het werkwoord dat nu he-le-maal vooraan staat, is de Persoonsvorm!"
+            },
+            { 
+                id: 'GEZ', title: 'Gezegde (GEZ)', tip: 'Zoek alle werkwoorden (doe-woorden).', hex: '#4c9fc4', textIsLight: true,
+                helpText: "<b class='text-sky-600'>Stap 1:</b> Zoek ALLE werkwoorden in de zin.<br>Werkwoorden zijn 'doe-woorden' (zoals lopen, fietsen, is, heeft).<br><b class='text-sky-600'>Let op:</b> De PV hoort hier ook altijd bij!"
+            },
+            { 
+                id: 'OND', title: 'Onderwerp (OND)', tip: 'Wie of wat + gezegde?', hex: '#c23e35', textIsLight: true,
+                helpText: "<b class='text-red-600'>Stap 1:</b> Kijk naar het Gezegde dat je net gevonden hebt.<br><b class='text-red-600'>Stap 2:</b> Vraag: <i>'Wie of wat'</i> doet dit?<br>Dus: Wie/wat + Gezegde? Het antwoord is het Onderwerp."
+            },
+            { 
+                id: 'LV', title: 'Lijdend Voorwerp (LV)', tip: 'Wie of wat + gezegde + onderwerp?', hex: '#acc743', textIsLight: false,
+                helpText: "<b class='text-lime-700'>Stap 1:</b> Vraag: <i>'Wie of wat'</i> + Gezegde + Onderwerp?<br><b class='text-lime-700'>Bijvoorbeeld:</b> Wie/wat geeft de jongen? Het antwoord op die vraag is het Lijdend Voorwerp."
+            },
+            { 
+                id: 'MV', title: 'Meewerkend Voorwerp (MV)', tip: 'Aan wie / voor wie?', hex: '#e0a442', textIsLight: false,
+                helpText: "<b class='text-orange-600'>Stap 1:</b> Vraag: <i>'Aan wie'</i> of <i>'Voor wie'</i> + Gezegde + Onderwerp + Lijdend voorwerp?<br><b class='text-orange-600'>Tip:</b> Soms staat het woordje 'aan' er al. Staat het er niet? Dan mag je het er in je hoofd bij denken!"
+            },
+            { 
+                id: 'BEP', title: 'Bijwoordelijke Bepaling (BEP)', tip: 'De rest! Waar, wanneer, hoe?', hex: '#8a7f33', textIsLight: true,
+                helpText: "<b class='text-yellow-700'>Stap 1:</b> Kijk welke woorden er nog geen kleur hebben gekregen.<br><b class='text-yellow-700'>Stap 2:</b> Geven deze woorden antwoord op: <i>Waar? Wanneer? Hoe? Waarom?</i> Dan is het een Bijwoordelijke Bepaling."
+            }
+        ];
+
+        // --- STATE ---
+        let gameState = 'intro'; 
+        let difficulty = 'hard';
+        let ACTIVE_SENTENCES = [];
+
+        let currentLevelIdx = 0;
+        let currentQuestionIdx = 0;
+        let selectedWords = [];
+        let isNoneSelected = false;
+        let feedback = null; 
+        let shake = false;
+        let showHelp = false;
+        let showNoneHelp = false;
+        
+        let score = 0; 
+        let inventory = []; 
+        let mistakesCurrentQuestion = 0;
+        let mistakesCurrentLevel = 0; 
+        let shopOptions = []; 
+        let eliminatedWords = []; 
+        let shieldCount = 0; 
+        
+        let revealedWords = []; 
+        let revealedNone = false; 
+
+        let isAnimating = false; // Blokkeer kliks tijdens speciale effecten
+        let activePowerupAnim = null; // Voor de full-screen animatie
+        let finalEndingChoice = null; // Welk einde de speler kiest met zijn geld
+        let powerupUsedThisRound = false; // Maximaal 1 powerup per slot
+        let goldenLoperActive = false; // Blijft de HELE kamer actief!
+
+        // --- LOGIC FUNCTIONS ---
+        window.startGame = function(selectedDiff) {
+            initAudio(); // Start the Web Audio API Context on first user click
+            playClick();
+
+            difficulty = selectedDiff || 'hard';
+            ACTIVE_SENTENCES = difficulty === 'easy' ? SENTENCES_EASY : SENTENCES_HARD;
+            
+            gameState = 'playing';
+            currentLevelIdx = 0;
+            currentQuestionIdx = 0;
+            score = 0; 
+            inventory = [];
+            shieldCount = 0;
+            mistakesCurrentLevel = 0; 
+            isAnimating = false;
+            activePowerupAnim = null;
+            finalEndingChoice = null;
+            powerupUsedThisRound = false;
+            goldenLoperActive = false;
+            resetSelection();
+            render();
+        };
+
+        window.resetSelection = function() {
+            selectedWords = [];
+            isNoneSelected = false;
+            feedback = null;
+            showHelp = false;
+            showNoneHelp = false;
+            mistakesCurrentQuestion = 0;
+            eliminatedWords = [];
+            revealedWords = [];
+            revealedNone = false;
+            powerupUsedThisRound = false;
+            // Let op: goldenLoperActive wordt hier NIET gereset, omdat hij de hele kamer doorwerkt!
+        };
+
+        window.applyGoldenLoper = function() {
+            const currentSentence = ACTIVE_SENTENCES[currentLevelIdx];
+            const currentQuestion = QUESTIONS[currentQuestionIdx];
+            const correctIds = currentSentence.parsing[currentQuestion.id];
+            
+            if (correctIds.length === 0) {
+                revealedNone = true;
+            } else {
+                correctIds.forEach(id => {
+                    if (!revealedWords.includes(id)) revealedWords.push(id);
+                });
+            }
+        };
+
+        window.toggleWord = function(id) {
+            if (isAnimating) return;
+            if (eliminatedWords.includes(id)) return; 
+            
+            if (isNoneSelected) isNoneSelected = false;
+            
+            if (selectedWords.includes(id)) {
+                selectedWords = selectedWords.filter(wId => wId !== id);
+                playClick();
+            } else {
+                selectedWords.push(id);
+                playSelectWord();
+            }
+            render();
+        };
+
+        window.toggleNone = function() {
+            if (isAnimating) return;
+            playClick();
+            isNoneSelected = !isNoneSelected;
+            if (isNoneSelected) {
+                selectedWords = [];
+                revealedNone = false; 
+            }
+            render();
+        };
+
+        window.toggleHelp = function() {
+            if (isAnimating) return;
+            playClick();
+            showHelp = !showHelp;
+            render();
+        };
+
+        window.toggleNoneHelp = function() {
+            if (isAnimating) return;
+            playClick();
+            showNoneHelp = !showNoneHelp;
+            render();
+        };
+
+        window.useItem = function(idx) {
+            if (isAnimating) return;
+            if (feedback?.type === 'success' && gameState === 'playing') return; 
+            
+            if (powerupUsedThisRound) {
+                playError();
+                feedback = { type: 'warning', msg: 'Je mag maar één magisch voorwerp per ronde (slot) gebruiken!' };
+                render();
+                return;
+            }
+
+            const item = inventory[idx];
+            const currentSentence = ACTIVE_SENTENCES[currentLevelIdx];
+            const currentQuestion = QUESTIONS[currentQuestionIdx];
+            const correctIds = currentSentence.parsing[currentQuestion.id];
+            
+            let itemUsed = false;
+
+            // Controleer eerst of het item nut heeft
+            if (item.id === 'potion') {
+                const missing = correctIds.filter(id => !selectedWords.includes(id) && !revealedWords.includes(id));
+                if (correctIds.length === 0 && !revealedNone) { itemUsed = true; } 
+                else if (missing.length > 0) { itemUsed = true; } 
+                else { playError(); feedback = { type: 'warning', msg: 'Alles is al geselecteerd of opgelicht!' }; render(); return; }
+            } else if (item.id === 'shield') {
+                itemUsed = true;
+            } else if (item.id === 'wand') {
+                const allIds = currentSentence.words.map(w => w.id);
+                const wrongIds = allIds.filter(id => !correctIds.includes(id) && !eliminatedWords.includes(id) && !selectedWords.includes(id));
+                
+                const assignedIds = [];
+                QUESTIONS.forEach((q, idx) => {
+                    if (idx < currentQuestionIdx) {
+                        assignedIds.push(...currentSentence.parsing[q.id]);
+                    }
+                });
+
+                const unassignedWrongIds = wrongIds.filter(id => !assignedIds.includes(id));
+
+                if (unassignedWrongIds.length > 0) { 
+                    itemUsed = true; 
+                } else { 
+                    playError();
+                    feedback = { type: 'warning', msg: 'Er zijn geen ongebruikte foute woorden meer over om weg te zappen!' }; 
+                    render(); 
+                    return; 
+                }
+            } else if (item.id === 'key') {
+                // Gouden loper werkt altijd, want hij onthult de hele rest van de kamer!
+                itemUsed = true;
+            }
+
+            if (itemUsed) {
+                playPowerup();
+                powerupUsedThisRound = true;
+                inventory.splice(idx, 1); 
+                isAnimating = true;       
+                activePowerupAnim = item; 
+                render();
+
+                setTimeout(() => {
+                    activePowerupAnim = null; 
+
+                    if (item.id === 'potion') {
+                        const missing = correctIds.filter(id => !selectedWords.includes(id) && !revealedWords.includes(id));
+                        if (correctIds.length === 0) revealedNone = true;
+                        else revealedWords.push(missing[0]);
+                        
+                        playSuccess();
+                        feedback = { type: 'powerup', msg: 'Toverdrank gebruikt! Er is een woord goud opgelicht, klik erop.' };
+                        isAnimating = false;
+                        render();
+                    } else if (item.id === 'shield') {
+                        shieldCount++;
+                        playSuccess();
+                        feedback = { type: 'powerup', msg: 'Schild geactiveerd! Je bent beschermd tegen je volgende foutje.' };
+                        isAnimating = false;
+                        render();
+                    } else if (item.id === 'wand') {
+                        const allIds = currentSentence.words.map(w => w.id);
+                        const wrongIds = allIds.filter(id => !correctIds.includes(id) && !eliminatedWords.includes(id) && !selectedWords.includes(id));
+                        
+                        const assignedIds = [];
+                        QUESTIONS.forEach((q, idx) => {
+                            if (idx < currentQuestionIdx) {
+                                assignedIds.push(...currentSentence.parsing[q.id]);
+                            }
+                        });
+
+                        const unassignedWrongIds = wrongIds.filter(id => !assignedIds.includes(id));
+
+                        let toEliminate = [];
+                        unassignedWrongIds.sort(() => 0.5 - Math.random());
+
+                        if (unassignedWrongIds.length > 0) toEliminate.push(unassignedWrongIds.shift());
+                        if (unassignedWrongIds.length > 0) toEliminate.push(unassignedWrongIds.shift());
+
+                        eliminatedWords.push(...toEliminate);
+                        
+                        playSuccess();
+                        feedback = { type: 'powerup', msg: 'Toverstaf gebruikt! Foute woorden zijn weggezapt.' };
+                        isAnimating = false;
+                        render();
+                    } else if (item.id === 'key') {
+                        // Magie van de Gouden Loper!
+                        goldenLoperActive = true;
+                        applyGoldenLoper();
+                        
+                        playSuccess();
+                        feedback = { type: 'powerup', msg: 'De Gouden Loper ontleedt de hele zin! Klik de gouden woorden aan en kraak het slot.' };
+                        isAnimating = false;
+                        render();
+                    }
+                }, 2000); 
+            }
+        };
+
+        window.checkAnswer = function() {
+            if (isAnimating) return;
+            playClick();
+            if (selectedWords.length === 0 && !isNoneSelected) {
+                playError();
+                feedback = { type: 'warning', msg: 'Selecteer eerst een woord of klik op "Zit niet in de zin".' };
+                render();
+                return;
+            }
+
+            const currentSentence = ACTIVE_SENTENCES[currentLevelIdx];
+            const currentQuestion = QUESTIONS[currentQuestionIdx];
+            const correctWordIds = currentSentence.parsing[currentQuestion.id];
+            
+            const sortedSelected = [...selectedWords].sort();
+            const sortedCorrect = [...correctWordIds].sort();
+            
+            let isCorrect = false;
+            if (isNoneSelected) {
+                isCorrect = correctWordIds.length === 0;
+            } else {
+                isCorrect = sortedSelected.length === sortedCorrect.length && 
+                            sortedSelected.every((val, index) => val === sortedCorrect[index]);
+            }
+
+            if (isCorrect) {
+                let msg = '';
+                
+                // Controleer of dit het LAATSTE zinsdeel is van de kamer
+                if (currentQuestionIdx === QUESTIONS.length - 1) {
+                    playUnlock(); // Grote victory chord!
+                    const pointsEarned = mistakesCurrentLevel === 0 ? 75 : 50;
+                    score += pointsEarned;
+                    
+                    if (mistakesCurrentLevel === 0) {
+                        msg = `Kamer in 1x gekraakt! <br class="sm:hidden"><span class="text-amber-400 ml-2 font-black animate-pulse"><i class="fa-solid fa-star"></i> Foutloos! (+75 Dukaten)</span>`;
+                    } else {
+                        msg = `Kamer uiteindelijk gekraakt! <span class="text-emerald-200 ml-2 font-black">(+50 Dukaten)</span>`;
+                    }
+                } else {
+                    playSuccess(); // Normaal goed chord
+                    msg = `Slot gekraakt! Door naar de volgende...`;
+                }
+                
+                feedback = { type: 'success', msg: msg };
+                render(); 
+                
+                setTimeout(() => {
+                    if (currentQuestionIdx < QUESTIONS.length - 1) {
+                        currentQuestionIdx++;
+                        resetSelection();
+                        
+                        // Zorg dat de Gouden Loper direct weer alles goud kleurt voor het nieuwe zinsdeel
+                        if (goldenLoperActive) {
+                            applyGoldenLoper();
+                        }
+                        render();
+                    } else {
+                        // Einde van de kamer, Gouden loper stopt met werken
+                        goldenLoperActive = false;
+                        
+                        // Zijn we bij de finale (Level 11)?
+                        if (currentLevelIdx === 10) {
+                            gameState = 'chooseEnding';
+                            render();
+                        } else {
+                            gameState = 'roomCleared';
+                            render();
+                            
+                            setTimeout(() => {
+                                shopOptions = [...SHOP_ITEMS].sort(() => 0.5 - Math.random()).slice(0, 3);
+                                gameState = 'shop';
+                                render();
+                            }, 4500); 
+                        }
+                    }
+                }, 1500); 
+            } else {
+                if (shieldCount > 0) {
+                    shieldCount--;
+                    playSuccess(); // Schild breekt = goed geluidje
+                    feedback = { type: 'warning', msg: 'Foutje! Maar je magische schild heeft je beschermd. Probeer het nog eens.' };
+                    shake = true;
+                    render();
+                    setTimeout(() => { shake = false; render(); }, 500);
+                    return; 
+                }
+
+                playError(); // Fout chord
+                mistakesCurrentQuestion++;
+                mistakesCurrentLevel++; 
+                feedback = { type: 'error', msg: 'Verkeerde code! Het slot klemt. Probeer het opnieuw.' };
+                shake = true;
+                render();
+                setTimeout(() => { shake = false; render(); }, 500);
+            }
+        };
+
+        window.buyItem = function(idx) {
+            playClick();
+            const item = shopOptions[idx];
+            if (score >= item.price) {
+                score -= item.price;
+                inventory.push(item);
+                advanceToNextRoom();
+            }
+        };
+
+        window.advanceToNextRoom = function() {
+            playClick();
+            document.getElementById('shop-loading').classList.remove('opacity-0');
+            
+            setTimeout(() => {
+                currentLevelIdx++;
+                currentQuestionIdx = 0;
+                mistakesCurrentLevel = 0; 
+                goldenLoperActive = false; // Zeker weten dat hij uit staat in een nieuwe kamer
+                resetSelection();
+                gameState = 'playing';
+                render();
+            }, 1500);
+        };
+
+        window.pickEnding = function(tier) {
+            if (tier === 'medium' && score < 100) return;
+            if (tier === 'rich' && score < 250) return;
+            
+            playUnlock();
+            finalEndingChoice = tier;
+            gameState = 'escaped';
+            render();
+        };
+
+        // --- RENDER FUNCTIONS ---
+        function applyRoomBackground() {
+            if (gameState === 'playing' || gameState === 'roomCleared') {
+                document.body.style.background = ROOMS[currentLevelIdx].bgGradient;
+                playBgMusic(ROOMS[currentLevelIdx].bgSound);
+            } else if (gameState === 'shop' || gameState === 'chooseEnding') {
+                document.body.style.background = "radial-gradient(circle at center, #1e1b4b 0%, #0f172a 50%, #020617 100%)";
+                playBgMusic("https://actions.google.com/sounds/v1/ambiences/carnival_ambience.ogg"); // Winkel muziekje
+            } else if (gameState === 'escaped') {
+                document.body.style.background = "radial-gradient(circle at center, #1e293b 0%, #0f172a 50%, #020617 100%)";
+                playBgMusic("https://actions.google.com/sounds/v1/human_voices/crowd_cheering.ogg"); // Juichende menigte
+            } else {
+                document.body.style.background = "radial-gradient(circle at center, #1e293b 0%, #0f172a 50%, #020617 100%)";
+                bgAudioElement.pause(); // Stil in intro
+            }
+        }
+
+        function renderIntro() {
+            return `
+                <div class="flex flex-col items-center justify-center p-4 min-h-screen text-center max-w-4xl mx-auto animate-fade-in">
+                    <i class="fa-brands fa-fort-awesome text-7xl sm:text-9xl text-indigo-400 mb-6 animate-float" style="filter: drop-shadow(0 0 20px rgba(99, 102, 241, 0.8));"></i>
+                    <h1 class="text-5xl sm:text-7xl font-extrabold mb-4 text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-200" style="filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5));">
+                        Het Kasteel der Zinsdelen
+                    </h1>
+                    <p class="text-xl sm:text-2xl text-slate-300 mb-6 max-w-3xl leading-relaxed">
+                        Je zit opgesloten in een magisch kasteel! Ontleed de zinnen om de deuren te openen. In elke kamer verzamel je een stukje van de grote Ontsnappingszin.
+                    </p>
+                    <div class="bg-amber-900/40 border border-amber-500/50 p-4 rounded-2xl mb-10 max-w-2xl shadow-lg">
+                        <p class="text-lg text-amber-200">
+                            <i class="fa-solid fa-coins text-yellow-400"></i> <b>Tip voor echte ridders:</b> Je start met 0 Dukaten. Spaar je verdiende Dukaten goed op in de winkel! Aan het einde kun je met je overgebleven Dukaten namelijk je nieuwe leven opbouwen.<br><br>
+                            <i class="fa-solid fa-circle-exclamation text-amber-400"></i> <b>Let op:</b> Je mag elke ronde (per slot) maar <b>maximaal 1 magisch voorwerp</b> gebruiken! Zet je geluid aan voor de beste ervaring.
+                        </p>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row gap-6 w-full max-w-2xl mx-auto justify-center">
+                        <button onclick="startGame('easy')" class="flex-1 relative overflow-hidden group bg-emerald-600 hover:bg-emerald-500 text-white font-bold p-6 rounded-3xl transition-all duration-300 active:scale-95 border-2 border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.5)] hover:shadow-[0_0_30px_rgba(16,185,129,0.8)]">
+                            <span class="relative z-10 flex flex-col items-center gap-3">
+                                <span class="flex items-center gap-3 text-3xl"><i class="fa-solid fa-feather"></i> Makkelijk</span>
+                                <span class="text-base font-normal opacity-90">Korte zinsdelen tot kamer 7,<br>daarna steeds een beetje losser!</span>
+                            </span>
+                            <div class="absolute inset-0 h-full w-full bg-gradient-to-r from-emerald-400 to-teal-500 transform scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-300"></div>
+                        </button>
+                        
+                        <button onclick="startGame('hard')" class="flex-1 relative overflow-hidden group bg-indigo-600 hover:bg-indigo-500 text-white font-bold p-6 rounded-3xl transition-all duration-300 active:scale-95 border-2 border-indigo-400 shadow-[0_0_20px_rgba(79,70,229,0.5)] hover:shadow-[0_0_30px_rgba(79,70,229,0.8)]">
+                            <span class="relative z-10 flex flex-col items-center gap-3">
+                                <span class="flex items-center gap-3 text-3xl"><i class="fa-solid fa-fire"></i> Uitdaging</span>
+                                <span class="text-base font-normal opacity-90">Alle woorden zijn direct van het begin<br>altijd los van elkaar!</span>
+                            </span>
+                            <div class="absolute inset-0 h-full w-full bg-gradient-to-r from-indigo-400 to-purple-500 transform scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-300"></div>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPowerupOverlay() {
+            if (!activePowerupAnim) return '';
+            return `
+                <div class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/80 backdrop-blur-md">
+                    <div class="animate-super-zoom flex flex-col items-center">
+                        <div class="w-48 h-48 rounded-full flex items-center justify-center border-4 shadow-[0_0_60px_rgba(255,255,255,0.4)] mb-8" style="background-color: ${activePowerupAnim.color}40; border-color: ${activePowerupAnim.color}; box-shadow: 0 0 50px ${activePowerupAnim.color}80;">
+                            <i class="fa-solid ${activePowerupAnim.icon} text-8xl" style="color: ${activePowerupAnim.color}; filter: drop-shadow(0 0 20px ${activePowerupAnim.color});"></i>
+                        </div>
+                        <h2 class="text-5xl sm:text-7xl font-extrabold text-white magic-title text-center drop-shadow-2xl mb-4" style="text-shadow: 0 0 30px ${activePowerupAnim.color};">
+                            ${activePowerupAnim.name}
+                        </h2>
+                        <p class="text-3xl text-amber-200 font-bold uppercase tracking-widest animate-pulse">Geactiveerd!</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderRoomCleared() {
+            const room = ROOMS[currentLevelIdx];
+            return `
+                <div class="fixed inset-0 flex flex-col items-center justify-center bg-black/50 backdrop-blur-md z-50 animate-fade-in">
+                    <div class="text-center">
+                        <h2 class="text-5xl sm:text-6xl font-bold text-amber-400 mb-8 magic-title" style="text-shadow: 0 0 30px rgba(251, 191, 36, 1);">
+                            ${room.name} Ontgrendeld!
+                        </h2>
+                        <div class="relative w-48 h-48 mx-auto">
+                            <i class="fa-solid fa-lock text-8xl text-slate-300 absolute inset-0 flex items-center justify-center animate-unlock"></i>
+                            <i class="fa-solid fa-door-open text-8xl text-amber-300 absolute inset-0 flex items-center justify-center opacity-0" style="animation: fadeIn 0.5s 1s forwards; filter: drop-shadow(0 0 20px #fbbf24);"></i>
+                        </div>
+                        <div class="mt-8 opacity-0 animate-fade-in" style="animation-delay: 1.2s; animation-fill-mode: forwards;">
+                            <p class="text-xl text-amber-200 uppercase tracking-widest font-bold mb-2"><i class="fa-solid fa-gem"></i> Geheim woord gevonden:</p>
+                            <div class="text-4xl font-black text-white bg-amber-500/30 border-2 border-amber-400 py-3 px-8 rounded-2xl inline-block shadow-[0_0_30px_rgba(251,191,36,0.6)] animate-float">
+                                ${room.secretWord}
+                            </div>
+                        </div>
+                        <p class="text-lg text-white mt-8 font-bold tracking-widest opacity-0 animate-fade-in" style="animation-delay: 2.5s; animation-fill-mode: forwards;">De handelaar wacht op je...</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderShop() {
+            let cardsHtml = '';
+            shopOptions.forEach((item, idx) => {
+                const canAfford = score >= item.price;
+                
+                let cardClasses = "relative glass-panel rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-4 transition-all duration-300 border-2 ";
+                let buttonClasses = "mt-4 font-bold py-3 px-6 rounded-xl w-full flex items-center justify-center gap-2 transition-transform ";
+                
+                if (canAfford) {
+                    cardClasses += "border-amber-500/30 hover:border-amber-400 hover:shadow-[0_0_30px_rgba(251,191,36,0.3)] hover:-translate-y-2 ";
+                    buttonClasses += "bg-amber-500 hover:bg-amber-400 text-amber-950 active:scale-95 shadow-lg";
+                } else {
+                    cardClasses += "border-red-900/50 opacity-70 grayscale-[30%] ";
+                    buttonClasses += "bg-slate-700 text-slate-400 cursor-not-allowed";
+                }
+
+                cardsHtml += `
+                    <div class="${cardClasses}">
+                        <div class="w-24 h-24 rounded-full flex items-center justify-center mb-2 shadow-inner border border-white/20" style="background-color: ${item.color}40;">
+                            <i class="fa-solid ${item.icon} text-5xl" style="color: ${item.color}; filter: drop-shadow(0 0 10px ${item.color});"></i>
+                        </div>
+                        <h3 class="text-2xl font-extrabold text-white text-center magic-title">${item.name}</h3>
+                        <p class="text-slate-300 text-center text-sm h-10 leading-tight">${item.desc}</p>
+                        
+                        <button ${canAfford ? `onclick="buyItem(${idx})"` : 'disabled'} class="${buttonClasses}">
+                            <i class="fa-solid fa-coins ${canAfford ? 'text-yellow-100' : ''}"></i> 
+                            ${item.price} Dukaten
+                        </button>
+                    </div>
+                `;
+            });
+
+            return `
+                <div class="flex flex-col items-center justify-center p-4 min-h-screen text-center animate-fade-in max-w-5xl mx-auto">
+                    <div class="flex justify-center items-center gap-6 mb-6">
+                        <i class="fa-solid fa-shop text-5xl text-amber-500" style="filter: drop-shadow(0 0 20px #f59e0b);"></i>
+                    </div>
+                    <h1 class="text-4xl sm:text-6xl font-extrabold mb-2 text-white magic-title" style="text-shadow: 0 0 20px rgba(245, 158, 11, 0.5);">
+                        De Magische Winkel
+                    </h1>
+                    <p class="text-xl text-amber-200 mb-8 max-w-2xl">
+                        Koop krachtige voorwerpen met je Dukaten. Je kunt ze tijdens het spelen gebruiken door op je rugzak te klikken!<br>
+                        <span class="text-sm font-bold text-amber-400 uppercase tracking-widest">(Let op: Maximaal 1 magisch voorwerp per ronde)</span>
+                    </p>
+                    
+                    <div class="bg-black/60 px-8 py-4 rounded-full border border-amber-500/50 flex items-center gap-4 shadow-[0_0_30px_rgba(245,158,11,0.2)] mb-10">
+                        <span class="text-slate-300 uppercase tracking-widest font-bold">Jouw Dukaten:</span>
+                        <div class="flex items-center gap-2 text-3xl font-black text-white">
+                            <i class="fa-solid fa-coins text-amber-400"></i> ${score}
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8 w-full mb-10">
+                        ${cardsHtml}
+                    </div>
+                    
+                    <div class="flex flex-col items-center gap-4 mt-2">
+                        <p class="text-amber-200 font-bold uppercase tracking-widest bg-black/40 px-5 py-2 rounded-full border border-amber-500/30">Of wees tactisch...</p>
+                        <button onclick="advanceToNextRoom()" class="bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700 text-white font-extrabold py-5 px-8 rounded-2xl text-xl transition-transform active:scale-95 border-2 border-slate-500 shadow-[0_0_20px_rgba(0,0,0,0.5)] flex items-center justify-center flex-wrap gap-3">
+                            <i class="fa-solid fa-piggy-bank text-amber-400 text-3xl"></i> Ik koop niets, ik spaar mijn Dukaten!
+                        </button>
+                    </div>
+
+                    <div id="shop-loading" class="mt-8 opacity-0 transition-opacity duration-300">
+                        <p class="text-xl text-amber-400 font-bold tracking-widest animate-pulse">Naar de volgende kamer...</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderChooseEnding() {
+            return `
+                <div class="flex flex-col items-center justify-center p-4 min-h-screen text-center animate-fade-in max-w-5xl mx-auto">
+                    <h1 class="text-5xl sm:text-7xl font-extrabold mb-4 text-white magic-title" style="text-shadow: 0 0 20px rgba(245, 158, 11, 0.5);">
+                        De Poort is Open!
+                    </h1>
+                    <p class="text-xl text-amber-200 mb-8 max-w-2xl">
+                        Je hebt de Ontsnappingszin ontleed en bent eindelijk vrij. Kijk hoeveel Dukaten je nog hebt overgehouden. Het is tijd om te kiezen hoe jouw leven verder gaat...
+                    </p>
+                    
+                    <div class="bg-black/60 px-8 py-4 rounded-full border border-amber-500/50 flex items-center gap-4 shadow-[0_0_30px_rgba(245,158,11,0.2)] mb-12">
+                        <span class="text-slate-300 uppercase tracking-widest font-bold">Jouw Dukaten:</span>
+                        <div class="flex items-center gap-2 text-4xl font-black text-white">
+                            <i class="fa-solid fa-coins text-amber-400"></i> ${score}
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 w-full mb-10">
+                        <!-- Einde 1 (0 pnt) -->
+                        <div onclick="pickEnding('poor')" class="relative glass-panel rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-4 transition-all duration-300 border-2 border-slate-500/30 hover:border-slate-400 hover:shadow-[0_0_30px_rgba(148,163,184,0.3)] hover:-translate-y-2 cursor-pointer">
+                            <div class="w-24 h-24 rounded-full flex items-center justify-center mb-2 shadow-inner border border-white/20 bg-slate-500/20">
+                                <i class="fa-solid fa-person-running text-5xl text-slate-400"></i>
+                            </div>
+                            <h3 class="text-2xl font-extrabold text-white text-center magic-title">Vluchten & Overleven</h3>
+                            <p class="text-slate-300 text-center text-sm h-16">Je bent maar net weggekomen. Je hebt geen Dukaten om te starten.</p>
+                            <button class="mt-2 bg-slate-600 text-white font-bold py-3 px-6 rounded-xl w-full">Kost: 0 Dukaten</button>
+                        </div>
+                        
+                        <!-- Einde 2 (100 pnt) -->
+                        <div onclick="pickEnding('medium')" class="relative glass-panel rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-4 transition-all duration-300 border-2 ${score >= 100 ? 'border-blue-500/30 hover:border-blue-400 hover:shadow-[0_0_30px_rgba(59,130,246,0.3)] hover:-translate-y-2 cursor-pointer' : 'border-red-900/50 opacity-50 grayscale cursor-not-allowed'}">
+                            <div class="w-24 h-24 rounded-full flex items-center justify-center mb-2 shadow-inner border border-white/20 bg-blue-500/20">
+                                <i class="fa-solid fa-house-chimney-window text-5xl text-blue-400"></i>
+                            </div>
+                            <h3 class="text-2xl font-extrabold text-white text-center magic-title">Rustig Leven</h3>
+                            <p class="text-slate-300 text-center text-sm h-16">Koop een rustig huisje aan een prachtig helder meertje.</p>
+                            <button class="${score >= 100 ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-400'} mt-2 font-bold py-3 px-6 rounded-xl w-full">Kost: 100 Dukaten</button>
+                        </div>
+
+                        <!-- Einde 3 (250 pnt) -->
+                        <div onclick="pickEnding('rich')" class="relative glass-panel rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-4 transition-all duration-300 border-2 ${score >= 250 ? 'border-amber-500/50 hover:border-amber-400 hover:shadow-[0_0_30px_rgba(245,158,11,0.5)] hover:-translate-y-2 cursor-pointer' : 'border-red-900/50 opacity-50 grayscale cursor-not-allowed'}">
+                            <div class="absolute -top-4 -right-4 bg-yellow-400 text-yellow-900 px-3 py-1 rounded-full font-black text-sm shadow-lg rotate-12">Meest Gekozen!</div>
+                            <div class="w-24 h-24 rounded-full flex items-center justify-center mb-2 shadow-inner border border-white/20 bg-amber-500/20">
+                                <i class="fa-solid fa-chess-queen text-5xl text-amber-400"></i>
+                            </div>
+                            <h3 class="text-2xl font-extrabold text-white text-center magic-title">Koninklijk Leven</h3>
+                            <p class="text-slate-300 text-center text-sm h-16">Trouw met de prins of prinses en leef rijk en gelukkig in een kasteel!</p>
+                            <button class="${score >= 250 ? 'bg-amber-500 text-amber-950' : 'bg-slate-700 text-slate-400'} mt-2 font-bold py-3 px-6 rounded-xl w-full">Kost: 250 Dukaten</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderEscaped() {
+            const finalSentence = ROOMS.slice(0,10).map(r => r.secretWord).join(" ");
+            
+            let endingTitle = "";
+            let endingStory = "";
+            let iconHtml = "";
+            
+            if (finalEndingChoice === 'poor') {
+                endingTitle = "Net Ontsnapt!";
+                endingStory = "Je rent snel het donkere bos in en ontsnapt maar nèt aan de bewakers. Je struikelt over een boomwortel en rolt zo de vrijheid tegemoet! Helaas heb je al je Dukaten in de magische winkel uitgegeven aan glimmende toverdrankjes en magische schilden. Je bent weliswaar vrij, maar compleet blut! Morgenochtend om zes uur begin je met je nieuwe baantje: paardenvijgen scheppen als de nieuwe staljongen van het kasteel. Bah, wat stinkt dat! <br><br>Maar maak je geen zorgen: Koning Meester Jop is ontzettend trots op je voor de dappere strijd die je hebt gevoerd in de moeilijke taalkamers!";
+                iconHtml = '<i class="fa-solid fa-person-running text-8xl sm:text-[150px] text-slate-300 mb-8 animate-float relative z-10" style="filter: drop-shadow(0 0 30px rgba(148, 163, 184, 0.8));"></i>';
+            } else if (finalEndingChoice === 'medium') {
+                endingTitle = "Een Prachtig Meertje!";
+                endingStory = "Omdat je zo goed gespaard hebt, kun je direct een knus, houten huisje kopen aan een prachtig helder meertje. Je koopt een stevige hengel en een luie stoel. Je hebt precies genoeg Dukaten om de rest van je leven onbezorgd te vissen (al vang je af en toe een oude laars in plaats van een vis). Je hakt je eigen hout, bakt je eigen broodjes, en geniet elke avond van een prachtige zonsondergang. <br><br>En het mooiste van alles? Koning Meester Jop is enorm trots op je voor de dappere strijd die je hebt gevoerd in de moeilijke taalkamers!";
+                iconHtml = '<i class="fa-solid fa-house-chimney-window text-8xl sm:text-[150px] text-blue-400 mb-8 animate-float relative z-10" style="filter: drop-shadow(0 0 30px rgba(59, 130, 246, 0.8));"></i>';
+            } else {
+                endingTitle = "Koninklijk Geluk!";
+                endingStory = "Wauw! Met zoveel rinkelende Dukaten op zak laat je direct een reusachtig nieuw kasteel bouwen, helemaal van wit marmer! Je trouwt met de knapste kroonprins of prinses van het land en rijdt rond in een gouden koets die wordt getrokken door eenhoorns. Je hoeft nooit meer je eigen bed op te maken en eet elke dag pannenkoeken en appeltaart als ontbijt! Je staat in het hele land bekend als de rijkste en aller-machtigste Zinsdelen Master aller tijden. <br><br>Natuurlijk is Koning Meester Jop ongelofelijk trots op je voor de dappere strijd die je hebt gevoerd in de moeilijke taalkamers!";
+                iconHtml = '<i class="fa-solid fa-chess-queen text-8xl sm:text-[150px] text-amber-400 mb-8 animate-float relative z-10" style="filter: drop-shadow(0 0 30px rgba(250, 204, 21, 0.8));"></i>';
+            }
+
+            return `
+                <div class="flex flex-col items-center justify-center p-4 min-h-screen text-center animate-fade-in">
+                    <div class="relative">
+                        <div class="absolute inset-0 bg-white/20 rounded-full blur-[100px] opacity-30 animate-pulse-glow"></div>
+                        ${iconHtml}
+                    </div>
+                    <h1 class="text-5xl sm:text-7xl font-extrabold mb-4 text-white magic-title" style="text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);">
+                        ${endingTitle}
+                    </h1>
+                    
+                    <div class="bg-black/40 p-8 rounded-3xl border border-white/20 shadow-[0_0_50px_rgba(255,255,255,0.1)] mb-10 max-w-3xl w-full">
+                        <p class="text-xl text-amber-300 mb-4 font-bold uppercase tracking-widest"><i class="fa-solid fa-key"></i> De Ontsnappingszin was compleet:</p>
+                        <p class="text-2xl sm:text-4xl font-black text-white mb-8 italic" style="text-shadow: 0 0 20px rgba(255,255,255,0.4);">
+                            "${finalSentence}"
+                        </p>
+                        
+                        <!-- Het Magische Verhaaltje -->
+                        <div class="bg-white/10 p-6 rounded-2xl border border-white/30 text-left">
+                            <p class="text-2xl font-bold text-amber-400 mb-2"><i class="fa-solid fa-scroll"></i> Jouw Toekomst:</p>
+                            <p class="text-lg text-slate-200">${endingStory}</p>
+                        </div>
+                    </div>
+                    <button onclick="startGame('${difficulty}')" class="bg-amber-500 hover:bg-amber-400 text-slate-900 font-extrabold py-5 px-10 rounded-full text-2xl transition-transform active:scale-95 shadow-[0_0_30px_rgba(245,158,11,0.5)]">
+                        <i class="fa-solid fa-rotate-right"></i> Opnieuw Spelen
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderGame() {
+            const currentRoom = ROOMS[currentLevelIdx];
+            const currentSentence = ACTIVE_SENTENCES[currentLevelIdx];
+            const currentQuestion = QUESTIONS[currentQuestionIdx];
+            const headerTextColor = currentQuestion.textIsLight ? '#ffffff' : '#111827';
+
+            // --- Top Bar (Score & Rugzak) ---
+            let topBarHtml = `
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 relative z-20">
+                    <div class="bg-black/60 px-5 py-3 rounded-2xl border border-amber-500/50 flex items-center gap-4 shadow-[0_0_15px_rgba(245,158,11,0.2)] w-full sm:w-auto">
+                        <div class="bg-amber-500 w-12 h-12 rounded-full flex items-center justify-center shadow-inner">
+                            <i class="fa-solid fa-coins text-yellow-100 text-2xl"></i>
+                        </div>
+                        <div class="flex flex-col leading-none">
+                            <span class="text-xs text-amber-300 uppercase tracking-widest font-bold mb-1">Dukaten</span>
+                            <span class="font-black text-white text-3xl">${score}</span>
+                        </div>
+                    </div>
+                    
+                    ${inventory.length > 0 || shieldCount > 0 ? `
+                        <div class="bg-black/50 px-5 py-3 rounded-2xl border border-white/10 flex items-center gap-3 shadow-lg min-h-[74px] w-full sm:w-auto overflow-x-auto">
+                            <span class="text-xs text-slate-300 uppercase tracking-widest font-bold mr-2"><i class="fa-solid fa-sack-xmark text-amber-600"></i> Rugzak:</span>
+                            
+                            <!-- Actieve Schild Indicator -->
+                            ${shieldCount > 0 ? `
+                                <div class="relative w-10 h-10 rounded-full border-2 border-blue-400 bg-blue-900/50 flex items-center justify-center animate-pulse-glow" title="Magisch Schild Actief! (${shieldCount}x)">
+                                    <i class="fa-solid fa-shield text-blue-300 text-lg"></i>
+                                    <span class="absolute -top-2 -right-2 bg-blue-500 text-white text-xs font-black w-5 h-5 flex items-center justify-center rounded-full">${shieldCount}</span>
+                                </div>
+                            ` : ''}
+
+                            <!-- Bruikbare Items -->
+                            ${inventory.map((item, idx) => `
+                                <button onclick="useItem(${idx})" class="w-10 h-10 rounded-full bg-white/10 border border-white/30 flex items-center justify-center shadow-md ${powerupUsedThisRound ? 'opacity-40 grayscale cursor-not-allowed' : 'hover:scale-110 hover:bg-white/20 transition-all cursor-pointer'} group relative" title="Klik om te gebruiken: ${item.name}">
+                                    <i class="fa-solid ${item.icon}" style="color: ${item.color}; filter: drop-shadow(0 0 5px ${item.color});"></i>
+                                    
+                                    <!-- Tooltip hover effectje -->
+                                    <div class="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-black/90 text-white text-xs font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50 border border-white/20">
+                                        ${powerupUsedThisRound ? 'Al gebruikt!' : 'Gebruik'}
+                                    </div>
+                                </button>
+                            `).join('')}
+                        </div>
+                    ` : `
+                        <div class="bg-black/30 px-5 py-3 rounded-2xl border border-white/5 flex items-center justify-center shadow-inner h-[74px] w-full sm:w-auto opacity-50">
+                            <span class="text-xs text-slate-400 uppercase tracking-widest font-bold"><i class="fa-solid fa-sack-xmark mr-2"></i> Rugzak is leeg</span>
+                        </div>
+                    `}
+                </div>
+            `;
+
+            // --- Level Tracker (Locks) --- We tonen alleen de 10 basiskamers
+            let trackerHtml = '<div class="flex flex-wrap gap-2 sm:gap-4 justify-center mb-8 relative z-10">';
+            if (currentLevelIdx < 10) {
+                ROOMS.slice(0,10).forEach((room, idx) => {
+                    const isCleared = idx < currentLevelIdx;
+                    const isCurrent = idx === currentLevelIdx;
+                    const iconClass = isCleared ? 'fa-lock-open text-amber-300 shadow-[0_0_15px_rgba(253,230,138,0.5)]' : (isCurrent ? 'fa-lock text-white animate-pulse' : 'fa-lock text-slate-500');
+                    const bgClass = isCurrent ? `bg-[${room.color}] ring-2 ring-white/50 scale-110 shadow-[0_0_15px_${room.color}]` : 'glass-panel border-transparent';
+                    
+                    trackerHtml += `
+                        <div class="flex flex-col items-center gap-1">
+                            <div class="w-8 h-8 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-all duration-500 ${bgClass}" style="${isCurrent ? 'background-color:'+room.color : ''}">
+                                <i class="fa-solid ${iconClass} text-sm sm:text-lg transition-colors"></i>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-300 uppercase tracking-widest hidden sm:block w-16 text-center leading-tight truncate" title="${room.name}">${isCurrent ? 'Huidig' : `${idx+1}`}</span>
+                        </div>
+                    `;
+                });
+            } else {
+                trackerHtml += `<div class="w-full text-center text-2xl font-black text-amber-400 uppercase tracking-widest animate-pulse-glow bg-amber-900/40 p-4 rounded-xl border border-amber-500/50"><i class="fa-solid fa-magic"></i> Finale: Ontleed de Magische Spreuk!</div>`;
+            }
+            trackerHtml += '</div>';
+
+            // --- Geheime Zin Tracker ---
+            let secretWordsHtml = '<div class="flex flex-wrap justify-center gap-2 mt-4 bg-black/40 p-4 rounded-xl border border-white/10 shadow-inner w-full max-w-4xl mx-auto">';
+            secretWordsHtml += '<div class="w-full text-center mb-2"><span class="text-xs font-black text-amber-400 uppercase tracking-widest"><i class="fa-solid fa-key mr-2"></i> De Ontsnappingszin</span></div>';
+            ROOMS.slice(0,10).forEach((room, idx) => {
+                if (idx < currentLevelIdx) {
+                    secretWordsHtml += `<span class="bg-amber-500/20 text-amber-200 border border-amber-500/50 px-2 sm:px-3 py-1.5 rounded-lg font-bold shadow-[0_0_10px_rgba(245,158,11,0.2)] text-xs sm:text-sm">${room.secretWord}</span>`;
+                } else if (idx === currentLevelIdx) {
+                    secretWordsHtml += `<span class="bg-white/10 text-slate-400 border border-white/20 px-2 sm:px-3 py-1.5 rounded-lg border-dashed font-bold animate-pulse text-xs sm:text-sm">?</span>`;
+                } else {
+                    secretWordsHtml += `<span class="bg-white/5 text-slate-600 border border-white/5 px-2 sm:px-3 py-1.5 rounded-lg border-dashed font-bold text-xs sm:text-sm">?</span>`;
+                }
+            });
+            secretWordsHtml += '</div>';
+
+            // --- Geleerde Zinsdelen Progressie ---
+            let progressHtml = '';
+            QUESTIONS.forEach((q, idx) => {
+                const isPast = idx < currentQuestionIdx;
+                const isCurrent = idx === currentQuestionIdx;
+                let classes = "w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all duration-300 ";
+                let style = "";
+                
+                if (isPast) {
+                    classes += "bg-white/10 border-white/30 backdrop-blur-sm";
+                    style = `color: ${q.hex}; box-shadow: 0 0 10px ${q.hex}80;`;
+                    progressHtml += `<div class="${classes}" style="${style}"><i class="fa-solid fa-check"></i></div>`;
+                } else if (isCurrent) {
+                    classes += "scale-125 border-white shadow-lg";
+                    style = `background-color: ${q.hex}; color: ${q.textIsLight ? '#fff' : '#111'}; box-shadow: 0 0 25px ${q.hex};`;
+                    progressHtml += `<div class="${classes}" style="${style}">${q.id}</div>`;
+                } else {
+                    classes += "glass-panel border-transparent text-slate-400";
+                    progressHtml += `<div class="${classes}">${q.id}</div>`;
+                }
+            });
+
+            // --- De Zin (Parchment look) ---
+            let sentenceHtml = '';
+            currentSentence.words.forEach(word => {
+                const roles = [];
+                QUESTIONS.forEach((q, idx) => {
+                    const isSolved = idx < currentQuestionIdx || (idx === currentQuestionIdx && feedback?.type === 'success');
+                    if (isSolved && currentSentence.parsing[q.id].includes(word.id)) roles.push(q);
+                });
+
+                const hasRoles = roles.length > 0;
+                const wordColor = hasRoles ? roles[roles.length - 1].hex : '#1e293b'; 
+                
+                let labelsHtml = '';
+                if (hasRoles) {
+                    labelsHtml = `<div class="flex flex-col gap-1 mt-2">`;
+                    roles.forEach(role => {
+                        labelsHtml += `<span class="text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded border border-black/20 shadow-sm animate-fade-in" style="background-color: ${role.hex}; color: ${role.textIsLight ? '#ffffff' : '#000000'};">${role.id}</span>`;
+                    });
+                    labelsHtml += `</div>`;
+                }
+
+                sentenceHtml += `
+                    <div class="flex flex-col items-center z-10 relative">
+                        <span class="text-2xl sm:text-3xl lg:text-4xl font-extrabold leading-none transition-colors duration-500 drop-shadow-sm text-center" style="color: ${wordColor}; font-family: 'Nunito', sans-serif;">
+                            ${word.text}
+                        </span>
+                        ${labelsHtml}
+                    </div>
+                `;
+            });
+
+            // --- Knoppen voor woorden ---
+            let wordsButtonsHtml = '';
+            currentSentence.words.forEach(word => {
+                const isSelected = selectedWords.includes(word.id);
+                const isRevealed = revealedWords.includes(word.id); // Als de power-up is gebruikt
+                const isEliminated = eliminatedWords.includes(word.id);
+                
+                const roles = [];
+                QUESTIONS.forEach((q, idx) => {
+                    const isSolved = idx < currentQuestionIdx || (idx === currentQuestionIdx && feedback?.type === 'success');
+                    if (isSolved && currentSentence.parsing[q.id].includes(word.id)) roles.push(q);
+                });
+                const hasRoles = roles.length > 0;
+                const lastRole = hasRoles ? roles[roles.length - 1] : null;
+
+                let btnClasses = "text-xl sm:text-2xl px-5 py-3 rounded-xl font-bold transition-all duration-200 border-2 shadow-lg ";
+                let btnStyle = "";
+                
+                if (isEliminated) {
+                    // Weggezapt door de toverstaf
+                    btnClasses += "opacity-20 grayscale pointer-events-none border-transparent bg-black/30 text-slate-500 scale-95 ";
+                } else if (isSelected) {
+                    // Actief geselecteerd (Neemt áltijd voorrang, ook over goud!)
+                    btnClasses += "scale-110 border-white/50 animate-pulse-glow z-10 active:scale-95 ";
+                    btnStyle = `background-color: ${currentQuestion.hex}; color: ${headerTextColor}; border-color: white;`;
+                } else if (isRevealed) {
+                    // VOORGEZEGD (GOUD): Grote oplichtende gouden knal animatie
+                    btnClasses += "border-amber-400 bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-[0_0_20px_rgba(251,191,36,0.8)] border-4 scale-110 animate-pop-gold z-20 ";
+                } else if (hasRoles) {
+                    // Al in een eerder zinsdeel gebruikt
+                    btnClasses += "opacity-50 hover:opacity-80 border-transparent active:scale-95 ";
+                    btnStyle = `background-color: ${lastRole.hex}; color: ${lastRole.textIsLight ? '#ffffff' : '#111827'};`;
+                } else {
+                    // Nog he-le-maal niet ingedeeld
+                    btnClasses += "glass-panel text-white border-white/20 hover:bg-white/10 hover:border-white/50 active:scale-95 ";
+                }
+                
+                if (isNoneSelected && !isRevealed) btnClasses += "opacity-30 cursor-not-allowed";
+
+                wordsButtonsHtml += `<button onclick="toggleWord(${word.id})" class="${btnClasses}" style="${btnStyle}" ${(isNoneSelected || isEliminated) ? 'disabled' : ''}>${word.text}</button>`;
+            });
+
+            // --- Feedback UI ---
+            let feedbackHtml = '';
+            if (feedback) {
+                let fbClasses = "p-5 rounded-2xl flex items-center gap-4 text-xl border-2 shadow-[0_0_30px_rgba(0,0,0,0.5)] ";
+                let icon = "";
+                
+                if (feedback.type === 'success' || feedback.type === 'powerup') {
+                    fbClasses += "bg-emerald-900/90 text-emerald-100 border-emerald-400";
+                    icon = feedback.type === 'powerup' ? '<i class="fa-solid fa-wand-magic-sparkles text-2xl text-emerald-300 animate-pulse"></i>' : '<i class="fa-solid fa-unlock text-2xl text-emerald-300 animate-bounce"></i>';
+                } else if (feedback.type === 'error') {
+                    fbClasses += "bg-red-900/90 text-red-100 border-red-500";
+                    icon = '<i class="fa-solid fa-skull text-2xl text-red-400"></i>';
+                } else {
+                    fbClasses += "bg-amber-900/90 text-amber-100 border-amber-500";
+                    icon = '<i class="fa-solid fa-triangle-exclamation text-2xl text-amber-400"></i>';
+                }
+
+                feedbackHtml = `<div class="${fbClasses} animate-fade-in">${icon}<span class="font-bold">${feedback.msg}</span></div>`;
+            }
+
+            // --- HELP MODAL (Boek der Wijsheid) ---
+            let helpModalHtml = '';
+            if (showHelp) {
+                helpModalHtml = `
+                    <div class="fixed inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm z-50 p-4 animate-fade-in" onclick="toggleHelp()">
+                        <div class="parchment max-w-xl w-full p-8 sm:p-12 rounded-xl relative shadow-[0_0_50px_rgba(251,191,36,0.3)] border-4 border-amber-800" onclick="event.stopPropagation()">
+                            <button onclick="toggleHelp()" class="absolute top-4 right-4 text-slate-800 hover:text-red-600 text-4xl transition-colors"><i class="fa-solid fa-xmark"></i></button>
+                            
+                            <div class="text-center mb-6">
+                                <i class="fa-solid fa-book-open text-6xl text-amber-700 mb-3 drop-shadow-md"></i>
+                                <h2 class="text-3xl font-extrabold text-amber-900 magic-title border-b-2 border-amber-700/30 pb-4">Boek der Wijsheid</h2>
+                            </div>
+                            
+                            <h3 class="text-xl font-bold mb-4 text-slate-800 flex items-center gap-2">
+                                <span class="px-3 py-1 rounded text-white text-sm uppercase shadow-md" style="background-color: ${currentQuestion.hex};">${currentQuestion.id}</span> 
+                                Hoe vind ik de ${currentQuestion.title}?
+                            </h3>
+                            
+                            <div class="text-lg leading-relaxed text-slate-800 space-y-4 bg-white/60 p-6 rounded-xl border border-amber-900/20 shadow-inner">
+                                ${currentQuestion.helpText}
+                            </div>
+                            
+                            <button onclick="toggleHelp()" class="mt-8 w-full bg-amber-800 hover:bg-amber-700 text-amber-100 font-bold py-4 rounded-xl text-xl transition-transform active:scale-95 border-2 border-amber-900 shadow-lg">
+                                Ik snap het!
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // --- ZIT NIET IN DEZE KAMER HELP MODAL ---
+            let noneHelpModalHtml = '';
+            if (showNoneHelp) {
+                noneHelpModalHtml = `
+                    <div class="fixed inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm z-50 p-4 animate-fade-in" onclick="toggleNoneHelp()">
+                        <div class="glass-panel max-w-md w-full p-8 rounded-2xl relative border-2 border-slate-500 shadow-[0_0_40px_rgba(0,0,0,0.8)]" onclick="event.stopPropagation()">
+                            <button onclick="toggleNoneHelp()" class="absolute top-4 right-4 text-slate-300 hover:text-white text-3xl transition-colors"><i class="fa-solid fa-xmark"></i></button>
+                            
+                            <h3 class="text-2xl font-extrabold mb-4 text-white flex items-center gap-3 border-b border-white/20 pb-3">
+                                <i class="fa-solid fa-ghost text-slate-400"></i> Zit het er niet in?
+                            </h3>
+                            
+                            <div class="text-slate-300 space-y-4 leading-relaxed text-lg">
+                                <p>Niet elk zinsdeel zit standaard in elke zin! Soms ontbreekt bijvoorbeeld het <b>Lijdend Voorwerp</b> of het <b>Meewerkend Voorwerp</b>.</p>
+                                <div class="bg-white/10 p-4 rounded-xl border border-white/10 shadow-inner">
+                                    <b class="text-amber-300">Stel de vraag:</b><br>
+                                    Als je de vraag voor het zinsdeel stelt (bijv. <i>"Aan wie...?"</i>) en er komt geen logisch antwoord uit de zin? Dan zit het er waarschijnlijk niet in!
+                                </div>
+                                <p>Klik in dat geval met een gerust hart op de knop:<br> <b class="text-white">"Zit niet in deze kamer!"</b></p>
+                            </div>
+                            
+                            <button onclick="toggleNoneHelp()" class="mt-8 w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-4 rounded-xl text-lg transition-transform active:scale-95 border border-slate-500">
+                                Aha, ik snap het!
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Knoppen styling
+            let noneBtnClasses = "flex-1 py-5 px-4 sm:px-6 rounded-2xl font-bold text-lg sm:text-xl border-2 transition-all ";
+            if (isNoneSelected) {
+                noneBtnClasses += 'bg-slate-800 border-slate-900 text-slate-300 shadow-inner ring-2 ring-white/20';
+            } else if (revealedNone) {
+                noneBtnClasses += 'border-amber-400 bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-[0_0_20px_rgba(251,191,36,0.8)] border-4 scale-105 animate-pop-gold';
+            } else {
+                noneBtnClasses += 'glass-panel text-slate-200 hover:bg-white/10 hover:text-white';
+            }
+                
+            let checkBtnClasses = "flex-1 py-5 px-6 rounded-2xl font-bold text-2xl transition-transform active:scale-95 flex items-center justify-center gap-3 ";
+            let checkBtnStyle = "";
+            
+            if (feedback?.type === 'success') {
+                checkBtnClasses += "bg-emerald-700/50 cursor-not-allowed opacity-50 text-white";
+            } else {
+                checkBtnClasses += "border-2 shadow-lg hover:brightness-110";
+                checkBtnStyle = `background-color: ${currentQuestion.hex}; color: ${headerTextColor}; border-color: rgba(255,255,255,0.4); box-shadow: 0 0 25px ${currentQuestion.hex}80;`;
+            }
+
+            // Complete UI
+            return `
+                <div class="p-4 sm:p-6 pb-24 relative">
+                    ${helpModalHtml}
+                    ${noneHelpModalHtml}
+                    ${renderPowerupOverlay()}
+                    
+                    <div class="max-w-5xl mx-auto space-y-6 relative z-10 transition-opacity duration-300 ${isAnimating ? 'opacity-80 pointer-events-none' : ''}">
+                        
+                        ${topBarHtml}
+                        ${trackerHtml}
+                        ${secretWordsHtml}
+
+                        <!-- Thematische Kamer Header -->
+                        <div class="glass-panel p-6 rounded-2xl flex flex-col gap-4 border-l-4" style="border-left-color: ${currentRoom.color}">
+                            <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
+                                <h2 class="text-4xl font-bold magic-title text-white flex items-center gap-3" style="text-shadow: 0 2px 10px rgba(0,0,0,0.8);">
+                                    <i class="fa-solid ${currentRoom.icon}" style="color: ${currentRoom.color}; filter: brightness(1.5);"></i> ${currentRoom.name}
+                                </h2>
+                                <div class="flex gap-2 bg-black/60 p-2 rounded-full border border-white/10">
+                                    ${progressHtml}
+                                </div>
+                            </div>
+                            <div class="text-lg italic text-slate-300 border-t border-white/10 pt-3">
+                                "${currentRoom.flavor}"
+                            </div>
+                        </div>
+
+                        <!-- De Oude Rol (Zin) met watermerk! -->
+                        <div class="parchment rounded-xl p-6 sm:p-10 text-center relative overflow-hidden transition-all duration-300 min-h-[180px] flex flex-col justify-center border-4" style="border-color: ${currentRoom.color}">
+                            <i class="fa-solid ${currentRoom.effectIcon} absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-9xl animate-bg-icon pointer-events-none" style="color: ${currentRoom.color}"></i>
+                            
+                            <div class="absolute top-0 left-0 w-full h-3" style="background-color: ${currentQuestion.hex}"></div>
+                            <span class="text-xs font-black uppercase tracking-widest block mb-6 opacity-60 text-slate-800 relative z-10">
+                                <i class="fa-solid fa-scroll"></i> De Magische Inscriptie
+                            </span>
+                            <div class="flex flex-wrap justify-center items-start gap-x-2 sm:gap-x-4 gap-y-8 relative z-10">
+                                ${sentenceHtml}
+                            </div>
+                        </div>
+
+                        <!-- Vraag & Controls Container -->
+                        <div class="glass-panel rounded-3xl overflow-hidden border border-white/10 shadow-2xl relative ${shake ? 'animate-shake' : ''}">
+                            
+                            <!-- Actieve Vraag Header -->
+                            <div class="p-6 text-center relative overflow-hidden parchment border-b-4" style="border-bottom-color: ${currentQuestion.hex};">
+                                <h2 class="text-3xl sm:text-4xl font-extrabold mb-2 magic-title relative z-10" style="color: ${currentQuestion.hex};">Breek het ${currentQuestion.id} slot!</h2>
+                                <p class="text-lg sm:text-xl font-bold relative z-10" style="color: ${currentQuestion.hex}; filter: brightness(0.85);">${currentQuestion.title}</p>
+                            </div>
+
+                            <!-- Hulpvraag Balk -->
+                            <div class="bg-black/50 p-4 border-b border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <div class="flex items-center gap-3 text-slate-200">
+                                    <div class="w-12 h-12 rounded-full flex items-center justify-center bg-white/10 text-amber-300 shrink-0 shadow-inner border border-white/20">
+                                        <i class="fa-solid fa-lightbulb text-xl"></i>
+                                    </div>
+                                    <span class="font-medium text-lg text-amber-100">Tip: ${currentQuestion.tip}</span>
+                                </div>
+                                <button onclick="toggleHelp()" class="shrink-0 bg-amber-500 hover:bg-amber-400 text-amber-950 font-extrabold py-3 px-5 rounded-xl flex items-center gap-2 transition-transform active:scale-95 shadow-[0_0_20px_rgba(245,158,11,0.4)] border border-amber-300">
+                                    <i class="fa-solid fa-book-journal-whills text-xl"></i> Hulp Nodig?
+                                </button>
+                            </div>
+
+                            <!-- Woorden Knoppen -->
+                            <div class="p-6 sm:p-8">
+                                <p class="text-slate-300 mb-6 font-bold text-center text-lg uppercase tracking-wider">
+                                    Selecteer de juiste woorden uit de kamer
+                                </p>
+                                <div class="flex flex-wrap gap-2 sm:gap-3 justify-center min-h-[120px]">
+                                    ${wordsButtonsHtml}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Actie Knoppen -->
+                        <div class="flex flex-col sm:flex-row gap-4 pt-2 relative z-10">
+                            <div class="flex-1 flex gap-2">
+                                <button onclick="toggleNone()" class="${noneBtnClasses}">
+                                    <i class="fa-solid fa-ghost opacity-50 mr-2"></i> Zit niet in deze kamer!
+                                </button>
+                                <button onclick="toggleNoneHelp()" class="shrink-0 w-16 sm:w-20 rounded-2xl flex items-center justify-center text-3xl border-2 transition-transform active:scale-95 glass-panel text-slate-300 hover:text-white hover:bg-white/10" title="Uitleg: Zit niet in deze kamer">
+                                    <i class="fa-solid fa-circle-question"></i>
+                                </button>
+                            </div>
+                            
+                            <button onclick="checkAnswer()" ${feedback?.type === 'success' ? 'disabled' : ''} 
+                                    class="${checkBtnClasses}" style="${checkBtnStyle}">
+                                <i class="fa-solid fa-key"></i> Kraak het Slot!
+                            </button>
+                        </div>
+
+                        <!-- Feedback -->
+                        <div class="relative z-10">
+                            ${feedbackHtml}
+                        </div>
+
+                    </div>
+                </div>
+            `;
+        }
+
+        function render() {
+            applyRoomBackground();
+            const app = document.getElementById('app');
+            if (gameState === 'intro') app.innerHTML = renderIntro();
+            else if (gameState === 'playing') app.innerHTML = renderGame();
+            else if (gameState === 'roomCleared') app.innerHTML = renderRoomCleared();
+            else if (gameState === 'shop') app.innerHTML = renderShop();
+            else if (gameState === 'chooseEnding') app.innerHTML = renderChooseEnding();
+            else if (gameState === 'escaped') app.innerHTML = renderEscaped();
+        }
+
+        // --- START ---
+        render();
+
+    </script>
+</body>
+</html>
